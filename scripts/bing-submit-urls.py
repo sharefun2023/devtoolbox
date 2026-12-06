@@ -5,7 +5,10 @@ Only run this when GetCrawlStats shows Bing is actually crawling again: the 2026
 rule is that SubmitUrl is a zero-effect action while the crawler is stalled, and it
 hides the real bottleneck. On 2026-09-21/22 CrawledPages went 0 -> 1 on two consecutive
 days (first movement since 09-07), so the crawler is live again and submission is back
-to being worth doing. Quota: 100/day, 800/month.
+to being worth doing. Quota: 100/day, 800/month — shared by every run of this script and of
+`devtoolbox-bing-submit-neverdiscovered.py`, so 29 URLs per run means three runs
+in one evening exhausts the day (Bing then answers 400 ErrorCode 8 "quota",
+which looks like a bad request if you only read the status line).
 
 The key is NOT in this file: this repository is public, and the key used to be
 hardcoded here (it is therefore still in the git history and should be rotated in
@@ -14,6 +17,7 @@ environment variable, falling back to the private ~/.hermes/.env.
 """
 import json
 import os
+import urllib.error
 import urllib.request
 
 
@@ -80,5 +84,17 @@ try:
     print(f"submitted {len(urls)} urls")
     for u in urls:
         print("  " + u)
-except Exception as e:
+except urllib.error.HTTPError as e:
+    detail = e.read().decode()[:300]
+    print(f"ERROR: HTTP {e.code} {detail}")
+    # Bing answers 400 with {"ErrorCode":8,...} when the 100/day (800/month)
+    # SubmitUrlBatch quota is spent. Say so explicitly: a bare "HTTP Error 400"
+    # looks like a bad request and sends you debugging the payload instead of
+    # the quota. Daily cron should not retry in that case.
+    if "quota" in detail.lower():
+        print("CAUSE: daily submit quota exhausted — do not retry today.")
+    raise SystemExit(1)
+except Exception as e:  # noqa: BLE001
     print(f"ERROR: {e}")
+    raise SystemExit(1)
+

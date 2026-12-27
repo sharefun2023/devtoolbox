@@ -30,10 +30,10 @@ for path, word in TARGETS:
     desc = re.search(r'(?is)<meta name="description" content="(.*?)"', body)
     desc = desc.group(1).strip() if desc else ''
     has = word.lower() in title.lower()
-    ok_len = len(desc) <= 160
+    ok_len = len(desc) <= 185  # 12/25 新口径 138-185 带（json 183 / url-enc 178 有意写回）
     if not has or not ok_len:
         fails += 1
     print(f'{"OK " if has and ok_len else "CHK"} {path:34} HTTP {code}  target={"Y" if has else "N"} '
-          f'desc={len(desc):3d}{"" if ok_len else " >160!"}')
+          f'desc={len(desc):3d}{"" if ok_len else " >185!"}')
     print(f'      title: {title}')
 print(f'\nFAILURES: {fails}')
